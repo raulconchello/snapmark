@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @MainActor
 protocol EditorWindowControllerDelegate: AnyObject {
     func editorDidFinishAndClose(_ controller: EditorWindowController, savedURL: URL?)
+    func editorSettingsMenu(_ controller: EditorWindowController) -> NSMenu
 }
 
 @MainActor
@@ -26,6 +27,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
     private let undoButton = NSButton()
     private let redoButton = NSButton()
     private let clearButton = NSButton()
+    private let settingsButton = NSButton()
     private let copyButton = NSButton()
     private let saveButton = NSButton()
     private var toastHideWorkItem: DispatchWorkItem?
@@ -51,7 +53,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
         window.isMovableByWindowBackground = false
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(srgbRed: 0.095, green: 0.102, blue: 0.122, alpha: 1)
-        window.minSize = NSSize(width: 820, height: 480)
+        window.minSize = NSSize(width: 870, height: 480)
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
 
         super.init(window: window)
@@ -109,7 +111,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
 
         let maxW = visible.width * 0.86
         let maxH = visible.height * 0.86
-        let minW: CGFloat = 860
+        let minW: CGFloat = 900
         let minH: CGFloat = 520
         let chromeHeight: CGFloat = 52 + 24 + 48 // toolbar + footer + canvas padding
         let chromeWidth: CGFloat = 48
@@ -224,9 +226,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
         editStack.orientation = .horizontal
         editStack.spacing = 2
 
-        // Open / Recent / Copy / Save
+        // Open / Recent / Settings / Copy / Save
         let openBtn = makeIconButton(symbol: "folder", tooltip: "Choose Image… (⌘O)", action: #selector(chooseImageAction))
         let recentBtn = makeIconButton(symbol: "clock.arrow.circlepath", tooltip: "Recent Screenshots", action: #selector(showRecentScreenshotsMenu(_:)))
+        configureIconButton(settingsButton, symbol: "gearshape", tooltip: "Settings (⌘,)", action: #selector(showSettingsMenu(_:)))
 
         copyButton.title = "Copy"
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: "Copy")
@@ -247,9 +250,9 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
         saveButton.target = self
         saveButton.action = #selector(saveAndCloseAction)
 
-        let rightStack = NSStackView(views: [openBtn, recentBtn, copyButton, saveButton])
+        let rightStack = NSStackView(views: [openBtn, recentBtn, settingsButton, copyButton, saveButton])
         rightStack.orientation = .horizontal
-        rightStack.spacing = 6
+        rightStack.spacing = 5
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -267,7 +270,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
         ])
         toolbarRow.orientation = .horizontal
         toolbarRow.alignment = .centerY
-        toolbarRow.spacing = 9
+        toolbarRow.spacing = 7
         toolbarRow.translatesAutoresizingMaskIntoConstraints = false
 
         toolbarView.addSubview(toolbarRow)
@@ -494,6 +497,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
         openWithFile(url)
     }
 
+    @objc private func showSettingsMenu(_ sender: NSButton) {
+        guard let menu = editorDelegate?.editorSettingsMenu(self) else { return }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+    }
+
     @objc func copyToClipboardAction() {
         canvasView.cancelInlineText(commit: true)
         guard let pngData = renderCurrentPNG() else { return }
@@ -656,6 +664,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Annota
         }
         if mods == .command && chars == "o" {
             chooseImageAction()
+            return true
+        }
+        if mods == .command && chars == "," {
+            showSettingsMenu(settingsButton)
             return true
         }
         if mods == .command && chars == "w" {

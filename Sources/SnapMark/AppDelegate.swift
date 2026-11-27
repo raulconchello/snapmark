@@ -4,7 +4,6 @@ import SnapMarkCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowControllerDelegate {
-    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let hotKeyManager = GlobalHotKeyManager()
     private let store = ScreenshotStore()
     private lazy var editorController = EditorWindowController(store: store)
@@ -16,11 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         setupMainMenu()
-        setupStatusItem()
         editorController.editorDelegate = self
         configureLaunchAtLoginOnce()
         registerShortcut(currentShortcut)
-        rebuildMenu()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -40,17 +37,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
     }
 
     // MARK: - Setup
-
-    private func setupStatusItem() {
-        if let button = statusItem.button {
-            let cfg = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-            let img = NSImage(systemSymbolName: "scribble.variable", accessibilityDescription: "SnapMark")?
-                .withSymbolConfiguration(cfg)
-            img?.isTemplate = true
-            button.image = img
-            button.toolTip = "SnapMark (\(currentShortcut.displayString))"
-        }
-    }
 
     private func setupMainMenu() {
         let mainMenu = NSMenu()
@@ -91,8 +77,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
         hotKeyRegistrationFailed = !hotKeyManager.register(shortcut) { [weak self] in
             self?.openLatestFromTrigger()
         }
-        statusItem.button?.toolTip = "SnapMark (\(shortcut.displayString))"
-        rebuildMenu()
     }
 
     // MARK: - Trigger Flow
@@ -110,18 +94,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
         editorController.openWithLatestScreenshot()
     }
 
-    @objc private func openChooseImage() {
-        rememberPreviousAppIfNeeded()
-        editorController.openWithLatestScreenshot()
-        editorController.chooseImageAction()
-    }
-
-    @objc private func openRecentScreenshot(_ sender: NSMenuItem) {
-        guard let url = sender.representedObject as? URL else { return }
-        rememberPreviousAppIfNeeded()
-        editorController.openWithFile(url)
-    }
-
     @objc private func openShortcutRecorder() {
         let recorder = ShortcutRecorderWindowController(currentShortcut: currentShortcut) { [weak self] updated in
             self?.registerShortcut(updated)
@@ -132,12 +104,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
 
     @objc private func toggleAlwaysSaveAsNew() {
         SnapMarkPreferences.setAlwaysSaveAsNew(!SnapMarkPreferences.alwaysSaveAsNew())
-        rebuildMenu()
     }
 
     @objc private func toggleCopyOnSave() {
         SnapMarkPreferences.setCopyToClipboardOnSave(!SnapMarkPreferences.copyToClipboardOnSave())
-        rebuildMenu()
     }
 
     @objc private func toggleLaunchAtLogin() {
@@ -150,56 +120,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
         } catch {
             // Keep menu responsive if login item toggle fails in unsigned/dev mode.
         }
-        rebuildMenu()
     }
 
     @objc private func quitApp() {
         NSApp.terminate(nil)
     }
 
-    // MARK: - Menu
+    // MARK: - EditorWindowControllerDelegate
 
-    private func rebuildMenu() {
+    func editorSettingsMenu(_ controller: EditorWindowController) -> NSMenu {
         let menu = NSMenu()
-        menu.delegate = self
-
-        let openItem = NSMenuItem(
-            title: "Edit Latest Screenshot  (\(currentShortcut.displayString))",
-            action: #selector(openLatestFromTrigger),
-            keyEquivalent: ""
-        )
-        openItem.target = self
-        menu.addItem(openItem)
 
         if hotKeyRegistrationFailed {
-            let warn = NSMenuItem(title: "Shortcut \(currentShortcut.displayString) unavailable — choose another", action: nil, keyEquivalent: "")
+            let warn = NSMenuItem(
+                title: "Shortcut \(currentShortcut.displayString) unavailable — choose another",
+                action: nil,
+                keyEquivalent: ""
+            )
             warn.isEnabled = false
             menu.addItem(warn)
+            menu.addItem(.separator())
         }
-
-        let chooseItem = NSMenuItem(title: "Choose Image…", action: #selector(openChooseImage), keyEquivalent: "")
-        chooseItem.target = self
-        menu.addItem(chooseItem)
-
-        let recentsItem = NSMenuItem(title: "Recent Screenshots", action: nil, keyEquivalent: "")
-        let recentsSubmenu = NSMenu()
-        let recents = store.recentScreenshots(limit: 8)
-        if recents.isEmpty {
-            let none = NSMenuItem(title: "None found", action: nil, keyEquivalent: "")
-            none.isEnabled = false
-            recentsSubmenu.addItem(none)
-        } else {
-            for url in recents {
-                let item = NSMenuItem(title: url.lastPathComponent, action: #selector(openRecentScreenshot(_:)), keyEquivalent: "")
-                item.target = self
-                item.representedObject = url
-                recentsSubmenu.addItem(item)
-            }
-        }
-        recentsItem.submenu = recentsSubmenu
-        menu.addItem(recentsItem)
-
-        menu.addItem(.separator())
 
         let shortcutItem = NSMenuItem(
             title: "Change Shortcut…  (\(currentShortcut.displayString))",
@@ -242,21 +183,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
         quitItem.target = self
         menu.addItem(quitItem)
 
-        statusItem.menu = menu
+        return menu
     }
-
-    // MARK: - EditorWindowControllerDelegate
 
     func editorDidFinishAndClose(_ controller: EditorWindowController, savedURL: URL?) {
         if let app = previousApp, !app.isTerminated {
             app.activate(options: [])
         }
         previousApp = nil
-    }
-}
-
-extension AppDelegate: NSMenuDelegate {
-    func menuWillOpen(_ menu: NSMenu) {
-        rebuildMenu()
     }
 }
