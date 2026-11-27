@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E2436"/>
+      <stop offset="100%" stop-color="#111420"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF3B30"/>
+      <stop offset="100%" stop-color="#FF8A3D"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" stroke="#333C57" stroke-width="3"/>
+  <!-- Screenshot corner brackets -->
+  <path d="M28 46 V32 C28 29.8 29.8 28 32 28 H46" fill="none" stroke="#E5ECFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M82 28 H96 C98.2 28 100 29.8 100 32 V46" fill="none" stroke="#E5ECFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+  <path d="M28 82 V96 C28 98.2 29.8 100 32 100 H46" fill="none" stroke="#E5ECFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+  <path d="M100 82 V96 C100 98.2 98.2 100 96 100 H82" fill="none" stroke="#E5ECFF" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Hand-drawn markup swoosh / arrow -->
+  <path d="M36 86 C46 58, 66 56, 88 38" fill="none" stroke="url(#accent)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M72 34 L94 34 L91 56" fill="none" stroke="url(#accent)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
