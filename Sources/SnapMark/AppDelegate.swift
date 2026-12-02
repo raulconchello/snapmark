@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        ProcessInfo.processInfo.disableAutomaticTermination("Keep SnapMark running for global shortcut")
         setupMainMenu()
         editorController.editorDelegate = self
         configureLaunchAtLoginOnce()
@@ -63,11 +64,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
     }
 
     private func configureLaunchAtLoginOnce() {
-        let key = "didConfigureLaunchAtLogin"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
-        UserDefaults.standard.set(true, forKey: key)
-        if SMAppService.mainApp.status == .notRegistered {
-            try? SMAppService.mainApp.register()
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        let defaults = UserDefaults.standard
+        let key = "didConfigureLaunchAtLoginV2"
+        guard !defaults.bool(forKey: key) else { return }
+        do {
+            let status = SMAppService.mainApp.status
+            if status == .notRegistered || status == .notFound {
+                try SMAppService.mainApp.register()
+            }
+            defaults.set(true, forKey: key)
+        } catch {
+            // Retry on next launch if registration fails (e.g. dev/unsigned context).
         }
     }
 
@@ -112,10 +120,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
 
     @objc private func toggleLaunchAtLogin() {
         do {
-            if SMAppService.mainApp.status == .enabled {
+            switch SMAppService.mainApp.status {
+            case .enabled:
                 try SMAppService.mainApp.unregister()
-            } else {
+            case .requiresApproval:
+                SMAppService.openSystemSettingsLoginItems()
+            case .notRegistered, .notFound:
                 try SMAppService.mainApp.register()
+            @unknown default:
+                break
             }
         } catch {
             // Keep menu responsive if login item toggle fails in unsigned/dev mode.
@@ -168,13 +181,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, EditorWindowController
         copySaveItem.state = SnapMarkPreferences.copyToClipboardOnSave() ? .on : .off
         menu.addItem(copySaveItem)
 
+        let loginStatus = SMAppService.mainApp.status
         let loginItem = NSMenuItem(
-            title: "Launch at Login",
+            title: loginStatus == .requiresApproval ? "Launch at Login (Approve in Settings…)" : "Launch at Login",
             action: #selector(toggleLaunchAtLogin),
             keyEquivalent: ""
         )
         loginItem.target = self
-        loginItem.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
+        loginItem.state = (loginStatus == .enabled) ? .on : .off
         menu.addItem(loginItem)
 
         menu.addItem(.separator())
